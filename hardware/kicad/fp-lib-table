@@ -1,0 +1,1 @@
+(fp_lib_table (version 7) (lib (name "VoiceChangerFootprints")(type "KiCad")(uri "${KIPRJMOD}/VoiceChangerFootprints.pretty")(options "")(descr "Project footprint snapshot")))

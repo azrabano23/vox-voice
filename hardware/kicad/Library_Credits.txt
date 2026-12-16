@@ -1,0 +1,10 @@
+VoiceChangerParts.kicad_sym and VoiceChangerFootprints.pretty
+
+The project includes symbol and footprint definitions from the KiCad Library Team and contributors, copyright 2025 KiCad Community. Symbols were collected into one project library and derived symbols were flattened. Footprints retain their KiCad names and original geometry. The TPS259531DSGR symbol was drawn for this project using the Texas Instruments TPS2595 data sheet, pin functions and DSG0008A package drawing.
+
+KiCad libraries are distributed under Creative Commons Attribution-ShareAlike 4.0 with the KiCad electronics-design exception.
+https://www.kicad.org/libraries/license/
+https://creativecommons.org/licenses/by-sa/4.0/
+https://gitlab.com/kicad/libraries/kicad-symbols
+https://gitlab.com/kicad/libraries/kicad-footprints
+https://www.ti.com/lit/ds/symlink/tps2595.pdf
