@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.DS_Store
+build/
+validation/
+out/
+*-backups/
+fp-info-cache
