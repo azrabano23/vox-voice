@@ -1,0 +1,271 @@
+--- a/FixedStep3/FixedStep3.ino
++++ b/FixedStep3/FixedStep3.ino
+@@ -1,5 +1,6 @@
+ #include <Arduino.h>
+ #include <tusb.h>
++#include "board_pins.h"
+ #include "duplex_hardware.h"
+ #include "run_probe_settings.h"
+ using namespace step3;
+@@ -39,7 +40,7 @@
+     uint64_t txMilliHz=s.txBlocks>1 && txTime?(uint64_t)(s.txBlocks-1)*BLOCK*1000000000ULL/txTime:0;
+     int skew=s.rxBlocks && s.txBlocks?(int32_t)(s.rxLastUs-s.txLastUs)-(int32_t)(s.rxBlocks-s.txBlocks)*4000:0;
+     outLength=snprintf(outgoing,sizeof outgoing,
+-    "{\"version\":\"2.3.1-calibration\",\"revision\":\"run-mode-three-5\",\"speaker_ohms\":4,\"output_scale_percent\":70,\"running\":%s,\"mode\":\"%s\",\"level\":%u,\"rate\":16000,\"adc_bits\":12,\"block_samples\":64,\"block_us\":4000,\"fault\":\"%s\",\"completed_reference_valid\":%s,\"graceful_stop\":%s,\"elapsed_us\":%llu,\"rx_blocks\":%lu,\"tx_blocks\":%lu,\"rx_samples\":%llu,\"tx_samples\":%llu,\"rx_rate_millihz\":%llu,\"tx_rate_millihz\":%llu,\"rx_interval_min_us\":%lu,\"rx_interval_max_us\":%lu,\"tx_interval_min_us\":%lu,\"tx_interval_max_us\":%lu,\"max_irq_work_us\":%lu,\"max_main_gap_us\":%lu,\"max_block_skew\":%ld,\"completion_phase_us\":%d,\"adc_start_after_dma_us\":%lu,\"adc_min\":%lu,\"adc_max\":%lu,\"adc_clipped\":%lu,\"reference_peak\":%lu,\"usb_power\":%s,\"pwm_top\":2603,\"reference_history_samples\":33280,\"capture_samples\":32768,\"probe_start_sample\":4096,\"probe_end_sample\":28672,\"measurement_complete\":%s,\"output_state\":\"%s\",\"watchdog_reboot\":%s,\"watchdog_timeout_boot\":%s}\n",
++    "{\"version\":\"2.3.1-calibration\",\"revision\":\"team-board-five-1\",\"speaker_ohms\":8,\"output_scale_percent\":70,\"running\":%s,\"mode\":\"%s\",\"level\":%u,\"rate\":16000,\"adc_bits\":12,\"block_samples\":64,\"block_us\":4000,\"fault\":\"%s\",\"completed_reference_valid\":%s,\"graceful_stop\":%s,\"elapsed_us\":%llu,\"rx_blocks\":%lu,\"tx_blocks\":%lu,\"rx_samples\":%llu,\"tx_samples\":%llu,\"rx_rate_millihz\":%llu,\"tx_rate_millihz\":%llu,\"rx_interval_min_us\":%lu,\"rx_interval_max_us\":%lu,\"tx_interval_min_us\":%lu,\"tx_interval_max_us\":%lu,\"max_irq_work_us\":%lu,\"max_main_gap_us\":%lu,\"max_block_skew\":%ld,\"completion_phase_us\":%d,\"adc_start_after_dma_us\":%lu,\"adc_min\":%lu,\"adc_max\":%lu,\"adc_clipped\":%lu,\"reference_peak\":%lu,\"usb_power\":%s,\"pwm_top\":2603,\"reference_history_samples\":33280,\"capture_samples\":32768,\"probe_start_sample\":4096,\"probe_end_sample\":28672,\"measurement_complete\":%s,\"output_state\":\"%s\",\"watchdog_reboot\":%s,\"watchdog_timeout_boot\":%s}\n",
+     s.running?"true":"false",processMode==CALIBRATE?"calibrate-probe":processMode==CAL_SESSION?"calibrate-session":processMode==LIVE?"live":processMode==CANCEL_PROBE?"cancel-probe":probeMode?"probe":baselineMode?"baseline":toneMode?"tone":"silence",level,faultName(s.fault),s.referenceValid?"true":"false",s.gracefulComplete?"true":"false",
+     (unsigned long long)elapsed,(unsigned long)s.rxBlocks,(unsigned long)s.txBlocks,(unsigned long long)s.rxBlocks*BLOCK,(unsigned long long)s.txBlocks*BLOCK,
+     (unsigned long long)rxMilliHz,(unsigned long long)txMilliHz,(unsigned long)(s.rxBlocks>1?s.rxMinInterval:0),(unsigned long)s.rxMaxInterval,
+@@ -209,11 +210,11 @@
+     bootWatchdogTimeout=watchdog_enable_caused_reboot();
+     pinMode(transport::AMP,OUTPUT);digitalWrite(transport::AMP,LOW);
+     pinMode(transport::SPEAKER,OUTPUT);digitalWrite(transport::SPEAKER,LOW);
+-    pinMode(0,INPUT_PULLUP);pinMode(11,INPUT_PULLUP);Serial.begin(115200);
++    pinMode(board::PIN_EFFECT,INPUT_PULLUP);pinMode(board::PIN_PLAY,INPUT_PULLUP);Serial.begin(115200);
+ }
+ void loop(){
+     transport::service(powerAllowed());
+-    bool play=press(playButton,11),rec=press(recButton,0);auto s=transport::snapshot();
++    bool play=press(playButton,board::PIN_PLAY),rec=press(recButton,board::PIN_EFFECT);auto s=transport::snapshot();
+     // A raw IRQ stop consumes the entire physical press, including contact bounce.
+     if(runRequested && !s.running && s.fault==USER_ABORT){runRequested=false;playStopLatched=true;}
+     if(playStopLatched && !playButton.raw && !playButton.stable && uint32_t(millis()-playButton.changed)>=25)playStopLatched=false;
+@@ -231,6 +232,6 @@
+         restore_interrupts(irq);
+     }
+     // Preserve the pending Play stop event until debounce consumes it.
+-    if(runRequested && !s.running && digitalRead(11)!=LOW)runRequested=false;
++    if(runRequested && !s.running && digitalRead(board::PIN_PLAY)!=LOW)runRequested=false;
+     usbService();
+ }
+--- a/FixedStep3/duplex_hardware.h
++++ b/FixedStep3/duplex_hardware.h
+@@ -11,6 +11,7 @@
+ #include <hardware/sync.h>
+ #include <hardware/watchdog.h>
+ #endif
++#include "board_pins.h"
+ #include "duplex_core.h"
+ namespace transport {
+ using namespace step3;
+@@ -41,8 +42,8 @@
+     if(!core.stats.running)return;
+     uint32_t entry=time_us_32();
+     if((entry-heartbeat)>100000){fault(MAIN_STALLED);return;}
+-    if(gpio_get(11))playStopArmed=true;
+-    if(playStopArmed && !gpio_get(11)){fault(USER_ABORT);return;} // PLAY is immediate emergency mute, no debounce delay.
++    if(gpio_get(board::PIN_PLAY))playStopArmed=true;
++    if(playStopArmed && !gpio_get(board::PIN_PLAY)){fault(USER_ABORT);return;} // PLAY is immediate emergency mute, no debounce delay.
+     if((pending&rxMask)==rxMask || (pending&txMask)==txMask){fault(IRQ_LATE);return;}
+     if(adc_hw->fcs&ADC_FCS_OVER_BITS){fault(ADC_OVERFLOW);return;}
+     if(adc_hw->cs&ADC_CS_ERR_STICKY_BITS){fault(ADC_ERROR);return;}
+@@ -81,7 +82,7 @@
+ static bool begin(bool tone,unsigned level,bool probe=false,bool baseline=false,bool amplifierMuted=false,bool carrierOff=false,ProcessMode mode=BYPASS,bool model=false,unsigned gain=1024,unsigned seconds=5,unsigned delayBlocks=0,bool continuous=false){
+     cleanup();
+     if(mode==LIVE && (!model || !MEASURED_AVAILABLE)){core.fail(RESOURCE);return false;}
+-    core.configure(mode,model,gain,seconds,delayBlocks,continuous);playStopArmed=!continuous || gpio_get(11);
++    core.configure(mode,model,gain,seconds,delayBlocks,continuous);playStopArmed=!continuous || gpio_get(board::PIN_PLAY);
+     if((amplifierMuted || carrierOff) && (!baseline || probe || tone)){core.fail(RESOURCE);return false;}
+     core.reset(tone,level,probe,baseline);startedUs=endedUs=0;
+     if(clock_get_hz(clk_sys)!=125000000 || clock_get_hz(clk_adc)!=48000000){core.fail(CLOCKS);return false;}
+--- a/FixedStep3/duplex_core.h
++++ b/FixedStep3/duplex_core.h
+@@ -78,7 +78,7 @@
+     SpeechLevel speechLevel;
+     VoiceTransform liveVoice;
+     volatile unsigned requestedEffect=0;
+-    static unsigned effectDelayBlocks(unsigned effect){return effect%VoiceTransform::COUNT==2?15u:8u;}
++    static unsigned effectDelayBlocks(unsigned effect){return VoiceTransform::extraDelayBlocks(effect);}
+     bool effectFadeIn=false;
+     recovery::EchoGuard echoGuard;
+     TransientGuard transientGuard;
+--- a/FixedStep3/voice_transform.h
++++ b/FixedStep3/voice_transform.h
+@@ -4,16 +4,37 @@
+ // Small, bounded streaming effects after enhancement. No full-clip copy.
+ // Pitch effects use two crossfaded delay heads, preserve duration, and color
+ // the voice rather than providing formant-preserving studio pitch shifting.
++// Team additions (team-board-five-1): Robot (ring modulation) and Echo, the two
++// effects from our original Tier 1 plan. Both reuse the existing 2048-sample
++// history and phase registers, so they add no SRAM (the release check requires
++// 25 KiB of headroom and the professor's build had 25,608 bytes).
+ struct VoiceTransform {
+-    static constexpr unsigned COUNT=3;
++    static constexpr unsigned COUNT=5;
++    static constexpr unsigned ROBOT=3,ECHO=4;
++    static constexpr uint32_t ROBOT_HZ=50;            // carrier frequency
++    static constexpr unsigned ECHO_DELAY=1800;        // 112.5 ms at 16 kHz (< 2048)
++    static constexpr int32_t ECHO_FEEDBACK_Q15=13107; // 0.4: each repeat is 8 dB quieter
+     int16_t history[2048]={};
+     unsigned pos=0,kind=0;
+     uint32_t phase=0,osc=0;
+     int32_t antiAlias=0;
+     static const char *name(unsigned k) {
+-        static const char *names[]={"deep","chipmunk","tremolo"};
++        static const char *names[]={"deep","chipmunk","tremolo","robot","echo"};
+         return names[k%COUNT];
+     }
++    // Extra live delay (in 4 ms blocks) used to decorrelate the speaker output
++    // from the mic for feedback cancellation. Tremolo keeps the professor's 60 ms.
++    static unsigned extraDelayBlocks(unsigned effect){return effect%COUNT==2?15u:8u;}
++    // 1/4-wave symmetric sine table in flash (65 entries, Q15). No SRAM cost.
++    static int32_t sineQ15(uint32_t ph){
++        static const int16_t quarter[65]={0,804,1608,2410,3212,4011,4808,5602,6393,7179,7962,8739,9512,10278,11039,11793,
++            12539,13279,14010,14732,15446,16151,16846,17530,18204,18868,19519,20159,20787,21403,22005,22594,
++            23170,23731,24279,24811,25329,25832,26319,26790,27245,27683,28105,28510,28898,29268,29621,29956,
++            30273,30571,30852,31113,31356,31580,31785,31971,32137,32285,32412,32521,32609,32678,32728,32757,32767};
++        unsigned i=(ph>>24)&255,q=i>>6,j=i&63;
++        int32_t v=(q&1)?quarter[64-j]:quarter[j];
++        return q>=2?-v:v;
++    }
+     void reset(unsigned k){std::fill(history,history+2048,0);pos=0;kind=k%COUNT;phase=osc=0;antiAlias=0;}
+     unsigned tail() const {return kind<2?1058:0;}
+     int32_t delayed(uint32_t delay) const {
+@@ -29,6 +50,26 @@
+         // Gentle input smoothing reduces bright alias components in pitch-up.
+         // This low-cost effect is not a brick-wall resampler.
+         antiAlias+=(x-antiAlias)/2;
++        if(kind==ROBOT){
++            // Ring modulation: voice x carrier. Spreads each harmonic into two
++            // sidebands (f +/- 50 Hz), which gives the metallic "robot" sound.
++            y=x*sineQ15(phase)/32768;
++            // 50 Hz at 16 kHz = 2^32*50/16000 = 13421773. Constant avoids a slow
++            // 64-bit software divide per sample inside the DMA interrupt (no FPU/divider for u64).
++            phase+=rate==16000?13421773u:uint32_t((uint64_t(ROBOT_HZ)<<32)/rate);
++            pos=(pos+1)&2047;
++            return (int16_t)std::max<int32_t>(-32700,std::min<int32_t>(32700,y));
++        }
++        if(kind==ECHO){
++            // Feedback echo: y[n] = x[n] + g*y[n-D]. The history stores the output
++            // so every repeat decays by g. Sum is clamped before it is stored.
++            int32_t past=history[(pos-ECHO_DELAY)&2047];
++            y=x+past*ECHO_FEEDBACK_Q15/32768;
++            y=std::max<int32_t>(-32700,std::min<int32_t>(32700,y));
++            history[pos]=(int16_t)y;
++            pos=(pos+1)&2047;
++            return (int16_t)y;
++        }
+         history[pos]=kind==1?(int16_t)antiAlias:input;
+         if(kind<2){
+             constexpr uint32_t span=1024u<<16,half=512u<<16;
+--- a/tests/test_run_buttons.cpp
++++ b/tests/test_run_buttons.cpp
+@@ -15,33 +15,34 @@
+ void push(unsigned pin){pins[pin]=false;loop();tick(26);}
+ int main(){
+  setup();assert(!transport::snapshot().running);
+- static_assert(VoiceTransform::COUNT==3);
+- assert(!strcmp(VoiceTransform::name(0),"deep") && !strcmp(VoiceTransform::name(1),"chipmunk") && !strcmp(VoiceTransform::name(2),"tremolo"));
++ static_assert(VoiceTransform::COUNT==5);
++ assert(!strcmp(VoiceTransform::name(0),"deep") && !strcmp(VoiceTransform::name(1),"chipmunk") && !strcmp(VoiceTransform::name(2),"tremolo")
++  && !strcmp(VoiceTransform::name(3),"robot") && !strcmp(VoiceTransform::name(4),"echo"));
+  // Idle Record selects once per press, without starting calibration.
+- push(0);assert(!runRequested && !transport::snapshot().running && transport::core.requestedEffect==1);
+- tick(100);assert(transport::core.requestedEffect==1);release(0);
+- push(11);release(11);assert(transport::core.liveDelayBlocks==8);assert(transport::core.liveGain==19661);auto oldStart=transport::startedUs;
++ push(13);assert(!runRequested && !transport::snapshot().running && transport::core.requestedEffect==1);
++ tick(100);assert(transport::core.requestedEffect==1);release(13);
++ push(14);release(14);assert(transport::core.liveDelayBlocks==8);assert(transport::core.liveGain==19661);auto oldStart=transport::startedUs;
+  // Selection during calibration must not restart the probe.
+- push(0);release(0);assert(transport::startedUs==oldStart && transport::core.requestedEffect==2);
++ push(13);release(13);assert(transport::startedUs==oldStart && transport::core.requestedEffect==2);
+  tick(1550);assert(transport::core.liveStart!=UINT32_MAX && transport::snapshot().running);
+  assert(transport::core.liveVoice.kind==2);
+  // Cycle every effect while live, preserving transport and learned calibration.
+- for(unsigned k=0;k<6;k++){
++ for(unsigned k=0;k<10;k++){
+   auto samples=transport::core.dsp.calibration.samples;
+   auto selected=transport::core.requestedEffect;
+-  push(0);release(0);tick(12);
+-  assert(transport::core.requestedEffect==(selected+1)%3);
++  push(13);release(13);tick(12);
++  assert(transport::core.requestedEffect==(selected+1)%5);
+   assert(transport::core.liveVoice.kind==transport::core.requestedEffect);assert(transport::core.liveGain==19661);
+   assert(transport::core.liveDelayBlocks==(transport::core.requestedEffect==2?15u:8u));
+   assert(transport::startedUs==oldStart && transport::core.dsp.calibration.samples>=samples);
+   assert(transport::core.liveStart!=UINT32_MAX && transport::snapshot().running);
+  }
+- push(11);assert(!runRequested && !transport::snapshot().running && !pins[22]);tick(40);assert(!transport::snapshot().running);
+- release(11);push(11);release(11);tick(1550);assert(transport::core.liveStart!=UINT32_MAX);
++ push(14);assert(!runRequested && !transport::snapshot().running && !pins[22]);tick(40);assert(!transport::snapshot().running);
++ release(14);push(14);release(14);tick(1550);assert(transport::core.liveStart!=UINT32_MAX);
+  // Contact bounce during a stopping press must never restart a probe.
+- pins[11]=false;loop();tick(5);assert(!transport::snapshot().running);
+- pins[11]=true;loop();tick(5);pins[11]=false;loop();tick(30);assert(!transport::snapshot().running);
+- release(11);push(11);release(11);assert(runRequested);
++ pins[14]=false;loop();tick(5);assert(!transport::snapshot().running);
++ pins[14]=true;loop();tick(5);pins[14]=false;loop();tick(30);assert(!transport::snapshot().running);
++ release(14);push(14);release(14);assert(runRequested);
+  transport::abort(CAL_FAILED);loop();assert(!runRequested && !transport::snapshot().running);
+  puts("PASS Play calibration/live, Record three-effect cycling in idle/calibration/live without restart, Play stop/restart, stop-contact bounce, failure stays muted");
+ }
+--- a/tests/test_driver.cpp
++++ b/tests/test_driver.cpp
+@@ -25,14 +25,14 @@
+     transport::abort(USER_ABORT);ended(USER_ABORT);
+ }
+ int main(){
+-    pins[11]=true;
++    pins[14]=true;
+     for(unsigned cycle=0;cycle<100;cycle++){
+         assert(transport::begin(true,2048));assert(adcRunning && pins[22] && watchdogEnabled);
+         unsigned seq=0;for(;seq<20;seq++)step(seq);transport::stop();
+         for(;seq<30 && transport::snapshot().running;seq++)step(seq);
+         assert(transport::snapshot().gracefulComplete);ended(NONE);
+     }
+-    assert(transport::begin(false,0));step(0);pins[11]=false;step(1);ended(USER_ABORT);pins[11]=true;
++    assert(transport::begin(false,0));step(0);pins[14]=false;step(1);ended(USER_ABORT);pins[14]=true;
+     assert(transport::begin(true,2048));transport::service(false);ended(USB_LOST);
+     assert(transport::begin(true,2048));clockUs+=100001;transport::service(true);ended(MAIN_STALLED);
+     assert(transport::begin(true,2048));clockUs+=4000;adc.fcs|=ADC_FCS_OVER_BITS;complete(transport::rx[0]);handler();ended(ADC_OVERFLOW);adc.fcs=0;
+--- a/tests/test_probe.cpp
++++ b/tests/test_probe.cpp
+@@ -5,7 +5,7 @@
+ using namespace step3;
+ static uint32_t firstHash=0;
+ static void shot(bool probe,bool txFirst){
+-    pins[11]=true;assert(transport::begin(false,1024,probe,!probe));
++    pins[14]=true;assert(transport::begin(false,1024,probe,!probe));
+     for(unsigned seq=0;seq<CAPTURE_BLOCKS;seq++){
+         clockUs+=4000;transport::service(true);
+         for(unsigned i=0;i<BLOCK;i++)transport::input[seq%2][i]=2048+(seq*BLOCK+i)%100;
+--- a/tests/test_sketch.cpp
++++ b/tests/test_sketch.cpp
+@@ -7,7 +7,7 @@
+ static void frame(unsigned seq){clockUs+=4000;for(unsigned i=0;i<BLOCK;i++)transport::input[seq%2][i]=2048+i;complete(transport::rx[seq%2]);complete(transport::tx[seq%2]);handler();loop();}
+ int main(){
+  setup();cmd("status");assert(Serial.out.find("2.3.1-calibration")!=std::string::npos && Serial.out.find("\"running\":false")!=std::string::npos);
+- assert(Serial.out.find("run-mode-three-5")!=std::string::npos);
++ assert(Serial.out.find("team-board-five-1")!=std::string::npos);
+  assert(bootWatchdogReset && !bootWatchdogTimeout);
+  assert(Serial.out.find("\"transient_gain_q15\":32768")!=std::string::npos);
+  // First-event fields must survive extreme numeric values without truncation.
+@@ -33,7 +33,7 @@
+  cmd("level 4097");assert(Serial.out.find("ERR") ==0);cmd("level 1024");assert(level==1024);
+  cmd("start tone");assert(toneMode && transport::snapshot().running);frame(0);
+  Serial.room=0;cmd("status"); // Backpressure must not prevent real-time processing or emergency stop.
+- frame(1);assert(transport::snapshot().running);pins[11]=false;frame(2);assert(!transport::snapshot().running && !pins[22]);pins[11]=true;Serial.room=16;spin();
++ frame(1);assert(transport::snapshot().running);pins[14]=false;frame(2);assert(!transport::snapshot().running && !pins[22]);pins[14]=true;Serial.room=16;spin();
+  cmd("start silence");assert(transport::snapshot().running);suspended=true;loop();assert(transport::snapshot().fault==USB_LOST && !pins[22]);suspended=false;
+  cmd("start silence");cmd("abort");assert(!transport::snapshot().running && !pins[22]);loop();
+  cmd("start silence");cmd("abort");loop(); // Restart after abort must clear all late DMA IRQs.
+--- a/tests/test_fixed.cpp
++++ b/tests/test_fixed.cpp
+@@ -44,7 +44,7 @@
+     transport::service(true);
+ }
+ int main(){
+-    pins[11]=true;exactPath();shot(false);shot(true);
++    pins[14]=true;exactPath();shot(false);shot(true);
+     // IRQs must never perform the FIR, even if TX precedes the next RX.
+     assert(transport::begin(false,2048,true,false,false,false,CANCEL_PROBE,true));
+     frame(0,true);assert(transport::core.dsp.blocks==0);
+@@ -77,7 +77,7 @@
+     assert(transport::snapshot().fault==LIVE_LIMIT && transport::core.dsp.limited>=24 && !pins[22]);transport::service(true);
+     assert(transport::begin(false,2048,true,false,false,false,CANCEL_PROBE,true));frame(0);
+     transport::core.history[0].rxSeq=99;frame(1);assert(transport::snapshot().fault==DSP_SEQUENCE && !pins[22]);transport::service(true);
+-    assert(transport::begin(false,0,false,false,false,false,LIVE,true));pins[11]=false;frame(0);assert(!pins[22] && transport::snapshot().fault==USER_ABORT);pins[11]=true;transport::service(true);
++    assert(transport::begin(false,0,false,false,false,false,LIVE,true));pins[14]=false;frame(0);assert(!pins[22] && transport::snapshot().fault==USER_ABORT);pins[14]=true;transport::service(true);
+     assert(transport::begin(false,0,false,false,false,false,LIVE,true));transport::service(false);assert(!pins[22] && transport::snapshot().fault==USB_LOST);transport::service(true);
+     assert(transport::begin(false,0,false,false,false,false,LIVE,true));
+     transport::core.work(2801);assert(!transport::snapshot().running && transport::snapshot().fault==WORK_BUDGET);transport::service(true);assert(!pins[22]);
