@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VOX-1 Voice Changer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0a0b0d; --panel:#121418; --panel2:#171a20; --line:#23272f; --line2:#2e333d;
+  --text:#eef0f4; --mute:#8a91a0; --dim:#5b6170;
+  --rec:#ff4d3d; --echo:#2dd4bf; --robot:#f5b83d; --pitch:#f472b6; --accent:#9db4ff;
+  --c:var(--echo);
+  --sans:"Space Grotesk",system-ui,-apple-system,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
+}
+body[data-fx=robot]{--c:var(--robot)} body[data-fx=pitch]{--c:var(--pitch)}
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{margin:0;background:
+  radial-gradient(900px 500px at 85% -10%, color-mix(in srgb,var(--c) 14%,transparent), transparent 70%),
+  radial-gradient(700px 400px at -10% 10%, #9db4ff12, transparent 70%), var(--bg);
+  color:var(--text);font:15px/1.55 var(--sans);transition:background .6s;min-height:100vh}
+main{max-width:1120px;margin:0 auto;padding:32px 16px 80px}
+
+/* header */
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;flex-wrap:wrap;margin-bottom:28px}
+.brand{display:flex;align-items:center;gap:14px}
+.logo{width:46px;height:46px;border-radius:12px;background:linear-gradient(145deg,#1d2028,#0f1114);border:1px solid var(--line2);display:grid;place-items:center;box-shadow:inset 0 1px 0 #ffffff10}
+.eyebrow{font:600 11px/1 var(--mono);letter-spacing:.18em;color:var(--mute);text-transform:uppercase}
+h1{font-size:40px;line-height:1;margin:6px 0 0;letter-spacing:-.03em;font-weight:700}
+h1 span{color:var(--c);transition:color .4s}
+.tiers{display:flex;gap:6px;flex-wrap:wrap}
+.tier{font:500 12px/1 var(--mono);padding:8px 11px;border-radius:8px;border:1px solid var(--line);color:var(--dim);display:flex;gap:7px;align-items:center}
+.tier i{width:7px;height:7px;border-radius:50%;background:var(--dim)}
+.tier.done{color:var(--text)} .tier.done i{background:#4ade80;box-shadow:0 0 8px #4ade80}
+.tier.target{color:var(--text);border-color:color-mix(in srgb,var(--c) 50%,var(--line))} .tier.target i{background:var(--c);box-shadow:0 0 8px var(--c);animation:pulse 1.6s infinite}
+@keyframes pulse{50%{opacity:.35}}
+
+/* cards */
+.card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:18px;padding:22px;margin-bottom:16px;box-shadow:0 1px 0 #ffffff08 inset,0 20px 50px -30px #000}
+.card-h{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:16px;flex-wrap:wrap}
+.card-h h2{margin:0;font-size:19px;letter-spacing:-.01em;font-weight:600}
+.card-h .eyebrow{color:var(--dim)}
+.tag{font:600 10px/1 var(--mono);letter-spacing:.14em;color:var(--c);border:1px solid color-mix(in srgb,var(--c) 40%,transparent);padding:5px 8px;border-radius:6px;margin-right:10px;vertical-align:3px}
+
+/* studio */
+.studio{display:grid;grid-template-columns:260px 1fr;gap:22px}
+.deck{display:flex;flex-direction:column;align-items:center;gap:16px;padding:20px;border-radius:14px;background:#0d0f12;border:1px solid var(--line)}
+#rec{width:124px;height:124px;border-radius:50%;border:none;cursor:pointer;position:relative;
+  background:radial-gradient(circle at 50% 40%,#2a1715,#170c0b);box-shadow:0 0 0 6px #1a1d23,0 0 0 7px var(--line2),inset 0 2px 0 #ffffff10;
+  color:var(--text);font:600 12px/1 var(--mono);letter-spacing:.16em;text-transform:uppercase;padding-top:46px;transition:.2s}
+#rec::before{content:"";position:absolute;left:50%;top:34px;width:30px;height:30px;margin-left:-15px;border-radius:50%;background:var(--rec);box-shadow:0 0 18px #ff4d3d88;transition:.2s}
+#rec:hover{box-shadow:0 0 0 6px #1a1d23,0 0 0 7px var(--rec),inset 0 2px 0 #ffffff10}
+#rec.live{background:radial-gradient(circle at 50% 40%,#4a1712,#260a08)}
+#rec.live::before{border-radius:6px;width:24px;height:24px;margin-left:-12px;top:37px;animation:pulse 1s infinite}
+.timer{font:600 26px/1 var(--mono);letter-spacing:.04em;color:var(--mute)}
+.timer.on{color:var(--rec)}
+.btns{display:flex;gap:8px;width:100%}
+.btn{flex:1;background:#1a1d23;color:var(--text);border:1px solid var(--line2);border-radius:10px;padding:11px 10px;font:600 13px/1 var(--sans);cursor:pointer;transition:.15s;display:flex;align-items:center;justify-content:center;gap:7px}
+.btn:hover:not(:disabled){border-color:var(--c);background:#1f232b}
+.btn:disabled{opacity:.35;cursor:default}
+.btn.primary{background:color-mix(in srgb,var(--c) 18%,#14171c);border-color:color-mix(in srgb,var(--c) 55%,transparent)}
+.upload{font:500 12px/1 var(--mono);color:var(--mute);cursor:pointer;text-decoration:underline dotted;text-underline-offset:4px}
+.upload:hover{color:var(--text)}
+#status{font:400 12px/1.5 var(--mono);color:var(--dim);text-align:center}
+
+.fx{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.fx label{cursor:pointer}
+.fx input{position:absolute;opacity:0;pointer-events:none}
+.fxc{border:1px solid var(--line);border-radius:14px;padding:14px;background:#0f1115;transition:.2s;height:100%}
+.fxc svg{display:block;margin-bottom:10px;opacity:.5;transition:.2s}
+.fxc b{display:block;font-size:16px;font-weight:600}
+.fxc small{font:400 11.5px/1.4 var(--mono);color:var(--dim)}
+.fx input:checked+.fxc{border-color:var(--k);background:color-mix(in srgb,var(--k) 9%,#0f1115);box-shadow:0 0 0 1px var(--k),0 10px 30px -12px var(--k)}
+.fx input:checked+.fxc svg{opacity:1}
+.fx input:focus-visible+.fxc{outline:2px solid var(--accent);outline-offset:3px}
+
+.knobs{display:grid;grid-template-columns:repeat(2,1fr);gap:12px 20px;margin:16px 0 14px;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:#0d0f12}
+.knob{display:none}
+body[data-fx=echo] .k-echo, body[data-fx=robot] .k-robot, body[data-fx=pitch] .k-pitch{display:block}
+.knob .row{display:flex;justify-content:space-between;font:500 12px/1 var(--mono);color:var(--mute);margin-bottom:10px;letter-spacing:.04em}
+.knob .row b{color:var(--text);font-weight:600}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:6px;border-radius:6px;background:linear-gradient(90deg,var(--c) var(--p,50%),#262a32 var(--p,50%));outline:none;cursor:pointer}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:#f4f5f7;border:3px solid var(--c);box-shadow:0 2px 8px #0008}
+input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:#f4f5f7;border:3px solid var(--c)}
+
+.scope{position:relative;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#0b0c0f;margin-top:10px}
+.scope canvas{width:100%;height:96px;display:block}
+.scope .lbl{position:absolute;left:12px;top:9px;font:600 10px/1 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--mute)}
+.scope.out .lbl{color:var(--c)}
+.cap{font:400 12px/1.5 var(--mono);color:var(--dim);margin-top:10px}
+
+/* live */
+.live-grid{display:grid;grid-template-columns:1fr 2fr;gap:16px;align-items:stretch}
+#live{width:100%;padding:18px;border-radius:14px;font-size:15px;border:1px solid var(--line2);background:#1a1d23;color:var(--text);font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;transition:.2s;font-family:var(--sans)}
+#live::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--c);box-shadow:0 0 10px var(--c)}
+#live:hover{border-color:var(--c)}
+#live.on{background:color-mix(in srgb,var(--c) 18%,#14171c);border-color:var(--c)}
+#live.on::before{animation:pulse 1s infinite}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.stat{border:1px solid var(--line);border-radius:12px;padding:12px;background:#0d0f12}
+.stat b{display:block;font:600 22px/1.1 var(--mono);letter-spacing:-.02em}
+.stat span{font:500 10.5px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
+.live-scope canvas{height:210px}
+.warn{display:flex;gap:10px;align-items:center;font-size:13px;color:#e9c46a;background:#f5b83d0f;border:1px solid #f5b83d33;border-radius:10px;padding:10px 12px;margin-top:12px}
+
+/* diagram */
+.diagram svg{width:100%;height:auto;display:block}
+.legend{display:flex;gap:18px;flex-wrap:wrap;margin-top:14px;font:500 12px/1 var(--mono);color:var(--mute)}
+.legend span{display:flex;gap:8px;align-items:center}
+.legend i{width:16px;height:3px;border-radius:2px}
+
+footer{text-align:center;font:400 11px/1 var(--mono);color:var(--dim);letter-spacing:.1em;margin-top:28px}
+
+@media(max-width:860px){.studio,.live-grid{grid-template-columns:1fr}}
+@media(max-width:560px){.fx{grid-template-columns:1fr}.knobs{grid-template-columns:1fr}h1{font-size:30px}}
+</style>
+</head>
+<body data-fx="echo">
+<main>
+  <header>
+    <div class="brand">
+      <div class="logo">
+        <svg width="26" height="26" viewBox="0 0 26 26"><g stroke="var(--c)" stroke-width="2.4" stroke-linecap="round"><line x1="4" y1="10" x2="4" y2="16"/><line x1="9" y1="6" x2="9" y2="20"/><line x1="14" y1="3" x2="14" y2="23"/><line x1="19" y1="8" x2="19" y2="18"/><line x1="24" y1="11" x2="24" y2="15"/></g></svg>
+      </div>
+      <div>
+        <div class="eyebrow">RP2040 · Handheld voice instrument</div>
+        <h1>VOX<span>-1</span></h1>
+      </div>
+    </div>
+    <div class="tiers">
+      <span class="tier done"><i></i>Tier 1 · Capture + transform</span>
+      <span class="tier target"><i></i>Tier 2 · Live (target)</span>
+      <span class="tier"><i></i>Tier 4 · Tunable presets</span>
+    </div>
+  </header>
+
+  <!-- STUDIO -->
+  <section class="card">
+    <div class="card-h">
+      <h2><span class="tag">TIER 1</span>Record a sentence, give it a new sound</h2>
+      <span class="eyebrow">16 kHz · 12-bit · Q15 fixed-point</span>
+    </div>
+    <div class="studio">
+      <div class="deck">
+        <button id="rec">Record</button>
+        <div class="timer" id="timer">00:00</div>
+        <div class="btns">
+          <button class="btn" id="playIn" disabled>▶ Original</button>
+          <button class="btn primary" id="playOut" disabled>▶ Effect</button>
+        </div>
+        <label class="upload">or load a WAV file<input id="file" type="file" accept="audio/*" hidden></label>
+        <div id="status">Press record and say a sentence</div>
+      </div>
+
+      <div>
+        <div class="fx">
+          <label style="--k:var(--echo)"><input type="radio" name="fx" value="echo" checked>
+            <div class="fxc"><svg width="60" height="20" viewBox="0 0 60 20"><g fill="var(--echo)"><rect x="2" y="2" width="5" height="16" rx="2"/><rect x="22" y="5" width="5" height="10" rx="2" opacity=".6"/><rect x="42" y="7" width="5" height="6" rx="2" opacity=".3"/></g></svg>
+              <b>Echo</b><small>y[n] = x[n] + g·y[n−D]</small></div></label>
+          <label style="--k:var(--robot)"><input type="radio" name="fx" value="robot">
+            <div class="fxc"><svg width="60" height="20" viewBox="0 0 60 20"><path d="M0 10h6v-7h6v14h6v-14h6v14h6v-14h6v14h6v-14h6v7h6" fill="none" stroke="var(--robot)" stroke-width="2"/></svg>
+              <b>Robot</b><small>ring mod · x·sin(2π·fc·t)</small></div></label>
+          <label style="--k:var(--pitch)"><input type="radio" name="fx" value="pitch">
+            <div class="fxc"><svg width="60" height="20" viewBox="0 0 60 20"><path d="M0 10 Q5 0 10 10 T20 10 Q23 3 26 10 T32 10 Q34 5 36 10 T40 10 Q41.5 6 43 10 T46 10 Q47 7 48 10 T50 10" fill="none" stroke="var(--pitch)" stroke-width="2"/></svg>
+              <b>Pitch shift</b><small>dual-tap delay line</small></div></label>
+        </div>
+
+        <div class="knobs">
+          <div class="knob k-echo"><div class="row"><span>DELAY</span><b id="delayV">300 ms</b></div><input id="delay" type="range" min="50" max="500" value="300"></div>
+          <div class="knob k-echo"><div class="row"><span>FEEDBACK</span><b id="gainV">0.50</b></div><input id="gain" type="range" min="0" max="85" value="50"></div>
+          <div class="knob k-robot"><div class="row"><span>CARRIER</span><b id="fcV">50 Hz</b></div><input id="fc" type="range" min="20" max="200" value="50"></div>
+          <div class="knob k-robot"><div class="row"><span>CARRIER TABLE</span><b>256-pt Q15</b></div><input type="range" disabled value="100" style="--p:100%;opacity:.35"></div>
+          <div class="knob k-pitch"><div class="row"><span>SHIFT</span><b id="semiV">+5 st</b></div><input id="semi" type="range" min="-12" max="12" value="5"></div>
+          <div class="knob k-pitch"><div class="row"><span>WINDOW</span><b>40 ms</b></div><input type="range" disabled value="100" style="--p:100%;opacity:.35"></div>
+        </div>
+
+        <div class="scope"><span class="lbl">Input · ADC</span><canvas id="cvIn"></canvas></div>
+        <div class="scope out"><span class="lbl" id="outLbl">Output · Echo</span><canvas id="cvOut"></canvas></div>
+        <div class="cap">Processed in 128-sample blocks with integer math, exactly as the firmware will run on the Cortex-M0+.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- LIVE -->
+  <section class="card">
+    <div class="card-h">
+      <h2><span class="tag">TIER 2</span>Transform live</h2>
+      <span class="eyebrow">Same code · 128-sample blocks · real time</span>
+    </div>
+    <div class="live-grid">
+      <div>
+        <button id="live">Start live</button>
+        <div class="stats">
+          <div class="stat"><b id="sr">16 kHz</b><span>Sample rate</span></div>
+          <div class="stat"><b>128</b><span>Block size</span></div>
+          <div class="stat"><b id="blk">8.0 ms</b><span>Per block</span></div>
+          <div class="stat"><b id="lat">~24 ms</b><span>Latency</span></div>
+        </div>
+      </div>
+      <div>
+        <div class="scope live-scope" style="margin-top:0"><span class="lbl" style="color:var(--c)">Live output</span><canvas id="cvLive"></canvas></div>
+        <div class="warn">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 14v-2a9 9 0 0 1 18 0v2"/><rect x="2" y="14" width="5" height="7" rx="2"/><rect x="17" y="14" width="5" height="7" rx="2"/></svg>
+          Use headphones. Laptop speaker into mic causes the squeal our board prevents with mic placement + push-to-talk.
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ARCHITECTURE -->
+  <section class="card diagram">
+    <div class="card-h">
+      <h2><span class="tag">SYSTEM</span>Software architecture</h2>
+      <span class="eyebrow">Mic → effect → speaker in ≈ 24 ms</span>
+    </div>
+    <svg viewBox="0 0 1060 260" role="img" aria-label="Signal path from microphone through RP2040 firmware to speaker">
+      <defs>
+        <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L10,5L0,10z" fill="#5b6170"/></marker>
+        <linearGradient id="fw" x1="0" x2="1"><stop offset="0" stop-color="#9db4ff" stop-opacity=".08"/><stop offset="1" stop-color="#9db4ff" stop-opacity=".02"/></linearGradient>
+      </defs>
+      <g font-family="Space Grotesk, system-ui, sans-serif" text-anchor="middle">
+        <!-- analog front end -->
+        <text x="10" y="14" text-anchor="start" font-family="JetBrains Mono, monospace" font-size="10" letter-spacing="2" fill="#5b6170">ANALOG FRONT END</text>
+        <g fill="#0f1115" stroke="#2e333d">
+          <rect x="10" y="26" width="120" height="60" rx="12"/><rect x="160" y="26" width="130" height="60" rx="12"/>
+          <rect x="320" y="26" width="120" height="60" rx="12"/><rect x="470" y="26" width="130" height="60" rx="12"/>
+        </g>
+        <g font-size="14" fill="#eef0f4" font-weight="600">
+          <text x="70" y="52">Electret mic</text><text x="225" y="52">MCP6002</text><text x="380" y="52">Anti-alias LPF</text><text x="535" y="52">RP2040 ADC</text>
+        </g>
+        <g font-size="11" fill="#8a91a0" font-family="JetBrains Mono, monospace">
+          <text x="70" y="72">~mV signal</text><text x="225" y="72">gain · 1.65 V bias</text><text x="380" y="72">fc &lt; 7 kHz</text><text x="535" y="72">12-bit @ 16 kHz</text>
+        </g>
+        <g stroke="#5b6170" stroke-width="1.5" marker-end="url(#a)"><line x1="130" y1="56" x2="157" y2="56"/><line x1="290" y1="56" x2="317" y2="56"/><line x1="440" y1="56" x2="467" y2="56"/></g>
+
+        <!-- firmware -->
+        <rect x="450" y="112" width="410" height="136" rx="16" fill="url(#fw)" stroke="#9db4ff" stroke-opacity=".45" stroke-dasharray="4 5"/>
+        <text x="470" y="134" text-anchor="start" font-family="JetBrains Mono, monospace" font-size="10" letter-spacing="2" fill="#9db4ff">FIRMWARE · CORTEX-M0+ @ 133 MHz · NO FPU</text>
+        <g fill="#0f1115" stroke="#2e333d">
+          <rect x="470" y="150" width="125" height="80" rx="12"/><rect x="610" y="150" width="110" height="80" rx="12"/><rect x="735" y="150" width="110" height="80" rx="12"/>
+        </g>
+        <g font-size="14" fill="#eef0f4" font-weight="600"><text x="532" y="176">DMA ping-pong</text><text x="665" y="176">Effect · Q15</text><text x="790" y="176">PWM / I2S</text></g>
+        <g font-size="11" font-family="JetBrains Mono, monospace" fill="#8a91a0">
+          <text x="532" y="196">2 × 128 samples</text><text x="532" y="213">8 ms per buffer</text>
+          <text x="665" y="196" fill="#2dd4bf">echo</text><text x="665" y="213"><tspan fill="#f5b83d">robot</tspan> · <tspan fill="#f472b6">pitch</tspan></text>
+          <text x="790" y="196">output stage</text><text x="790" y="213">(deciding)</text>
+        </g>
+        <g stroke="#5b6170" stroke-width="1.5" marker-end="url(#a)"><line x1="535" y1="86" x2="535" y2="147"/><line x1="595" y1="190" x2="607" y2="190"/><line x1="720" y1="190" x2="732" y2="190"/><line x1="845" y1="190" x2="877" y2="190"/></g>
+
+        <!-- output -->
+        <g fill="#0f1115" stroke="#2e333d"><rect x="880" y="150" width="80" height="80" rx="12"/><rect x="975" y="150" width="78" height="80" rx="12"/></g>
+        <g font-size="14" fill="#eef0f4" font-weight="600"><text x="920" y="185">PAM8403</text><text x="1014" y="185">Speaker</text></g>
+        <g font-size="11" font-family="JetBrains Mono, monospace" fill="#8a91a0"><text x="920" y="204">5 V class-D</text><text x="1014" y="204">8 Ω · 1 W</text></g>
+        <line x1="960" y1="190" x2="972" y2="190" stroke="#5b6170" stroke-width="1.5" marker-end="url(#a)"/>
+
+        <!-- latency budget -->
+        <g text-anchor="start" font-family="JetBrains Mono, monospace" font-size="11">
+          <text x="10" y="134" fill="#5b6170" letter-spacing="2" font-size="10">LATENCY BUDGET</text>
+          <g fill="#8a91a0"><text x="10" y="160">fill buffer</text><text x="10" y="182">process</text><text x="10" y="204">play out</text></g>
+          <g><rect x="110" y="151" width="96" height="12" rx="3" fill="#9db4ff" opacity=".55"/><rect x="206" y="173" width="80" height="12" rx="3" fill="#2dd4bf" opacity=".7"/><rect x="286" y="195" width="96" height="12" rx="3" fill="#9db4ff" opacity=".55"/></g>
+          <g fill="#eef0f4"><text x="214" y="161">8 ms</text><text x="294" y="183">&lt; 8 ms</text><text x="390" y="205">8 ms</text></g>
+          <line x1="10" y1="220" x2="420" y2="220" stroke="#23272f"/>
+          <text x="10" y="240" fill="#2dd4bf" font-weight="600">TOTAL ≈ 24 ms</text><text x="130" y="240" fill="#5b6170">target 20–30 ms · feels live</text>
+        </g>
+      </g>
+    </svg>
+    <div class="legend">
+      <span><i style="background:#9db4ff"></i>hardware → firmware handoff via DMA</span>
+      <span><i style="background:#2dd4bf"></i>effect compute window</span>
+      <span>Echo delay line: 0.3 s × 16 k × 2 B = 9.6 KB of 264 KB RAM</span>
+    </div>
+  </section>
+
+  <footer>VOX-1 · PRINCIPLES OF EE II · RUTGERS · FALL 2026</footer>
+</main>
+
+<script>
+const FS = 16000, BLOCK = 128;
+const $ = id => document.getElementById(id);
+let inQ = null, outQ = null, ctx = null;
+
+function getCtx(){ if(!ctx){ try{ ctx = new AudioContext({sampleRate:FS}); }catch(e){ ctx = new AudioContext(); } } return ctx; }
+const params = () => ({
+  fx: document.querySelector('input[name=fx]:checked').value,
+  delay: +$('delay').value, gain: +$('gain').value/100, fc: +$('fc').value, semi: +$('semi').value
+});
+
+// ---- 12-bit ADC simulation -> int16 (same as effects.py)
+function adcQuantize(f){
+  let m = 1e-9; for(const v of f) m = Math.max(m, Math.abs(v));
+  const out = new Int32Array(f.length);
+  for(let i=0;i<f.length;i++){
+    const x = 0.9*f[i]/m;
+    const adc = Math.min(4095, Math.max(0, Math.round((x+1)*2047.5)));
+    out[i] = (adc-2048) << 4;
+  }
+  return out;
+}
+const sat = v => v>32767?32767:(v<-32768?-32768:v);
+
+// ---- Effects as stateful block processors (identical code for offline + live)
+function makeFx(p){
+  if(p.fx==='echo'){
+    const N = FS; // 1 s circular buffer
+    const buf = new Int32Array(N); let w = 0;
+    return (x,y,pp)=>{ const g = Math.round(pp.gain*32767), d = Math.round(FS*pp.delay/1000);
+      for(let i=0;i<x.length;i++){ const past = buf[(w-d+N)%N];
+        const v = sat(x[i] + ((g*past)>>15)); buf[w]=v; y[i]=v; w=(w+1)%N; } };
+  }
+  if(p.fx==='robot'){
+    const lut = new Int32Array(256); for(let i=0;i<256;i++) lut[i]=Math.round(Math.sin(2*Math.PI*i/256)*32767);
+    let ph = 0;
+    return (x,y,pp)=>{ const step = Math.round(pp.fc/FS*4294967296)>>>0;
+      for(let i=0;i<x.length;i++){ y[i] = sat(Math.trunc(x[i]*lut[ph>>>24]/32768)); ph=(ph+step)>>>0; } };
+  }
+  // pitch: dual-tap delay line, triangle crossfade
+  const W = Math.round(FS*0.04), buf = new Float32Array(W); let w=0, d=0;
+  return (x,y,pp)=>{ const step = 1 - Math.pow(2, pp.semi/12);
+    for(let i=0;i<x.length;i++){ buf[w]=x[i]; let acc=0;
+      for(const off of [0, W/2]){ const dd=(d+off)%W, g=1-Math.abs(2*dd/W-1), k=Math.floor(dd), fr=dd-k;
+        const s0=buf[(w-k+W)%W], s1=buf[(w-k-1+W*2)%W]; acc+=g*(s0+fr*(s1-s0)); }
+      y[i]=sat(Math.round(acc)); d=((d+step)%W+W)%W; w=(w+1)%W; } };
+}
+
+function processOffline(x){
+  const p = params(), f = makeFx(p);
+  const tail = p.fx==='echo' ? Math.round(FS*p.delay/1000)*4 : 0;
+  const xin = new Int32Array(x.length+tail); xin.set(x);
+  const y = new Int32Array(xin.length);
+  for(let a=0;a<xin.length;a+=BLOCK){ const b=Math.min(a+BLOCK,xin.length); f(xin.subarray(a,b), y.subarray(a,b), p); }
+  return y;
+}
+
+const colors = {echo:'#2dd4bf', robot:'#f5b83d', pitch:'#f472b6'};
+const names = {echo:'Echo', robot:'Robot', pitch:'Pitch shift'};
+
+function draw(cv, s, color, len){
+  const dpr = devicePixelRatio||1, W = Math.max(1,cv.clientWidth*dpr), H = Math.max(1,cv.clientHeight*dpr);
+  cv.width=W; cv.height=H; const g = cv.getContext('2d');
+  g.clearRect(0,0,W,H);
+  // grid
+  g.strokeStyle='#16191f'; g.lineWidth=1;
+  for(let i=1;i<12;i++){ const x=i*W/12; g.beginPath(); g.moveTo(x,0); g.lineTo(x,H); g.stroke(); }
+  for(let i=1;i<4;i++){ const y=i*H/4; g.beginPath(); g.moveTo(0,y); g.lineTo(W,y); g.stroke(); }
+  g.strokeStyle='#23272f'; g.beginPath(); g.moveTo(0,H/2); g.lineTo(W,H/2); g.stroke();
+  if(!s || !s.length){ return; }
+  const total = len || s.length, per = total/W, amp = H/2*0.86;
+  const grad = g.createLinearGradient(0,0,0,H);
+  grad.addColorStop(0, color); grad.addColorStop(.5, color+'cc'); grad.addColorStop(1, color);
+  g.fillStyle = grad;
+  for(let px=0;px<W;px++){ let mn=0,mx=0; const a=Math.floor(px*per), b=Math.min(s.length,Math.floor((px+1)*per)+1);
+    for(let i=a;i<b;i++){ const v=s[i]/32768; if(v<mn)mn=v; if(v>mx)mx=v; }
+    if(a>=s.length) break;
+    g.fillRect(px, H/2-mx*amp, 1, Math.max(1,(mx-mn)*amp)); }
+}
+
+function rerender(){
+  const p = params();
+  document.body.dataset.fx = p.fx;
+  $('outLbl').textContent = 'Output · ' + names[p.fx];
+  if(inQ){ outQ = processOffline(inQ); const L = Math.max(inQ.length, outQ.length);
+    draw($('cvIn'), inQ, '#8a91a0', L); draw($('cvOut'), outQ, colors[p.fx], L); }
+  else { draw($('cvIn'), null); draw($('cvOut'), null); }
+}
+
+async function toInput(arrayBuf){
+  const c = getCtx(), ab = await c.decodeAudioData(arrayBuf);
+  const off = new OfflineAudioContext(1, Math.ceil(ab.duration*FS), FS);
+  const src = off.createBufferSource(); src.buffer = ab; src.connect(off.destination); src.start();
+  const r = await off.startRendering();
+  inQ = adcQuantize(r.getChannelData(0));
+  $('playIn').disabled = $('playOut').disabled = false;
+  $('status').textContent = `${(inQ.length/FS).toFixed(2)} s · ${Math.ceil(inQ.length/BLOCK)} blocks of 128`;
+  $('timer').textContent = fmt(inQ.length/FS);
+  rerender();
+}
+
+function play(s){
+  const c = getCtx(); c.resume();
+  const b = c.createBuffer(1, s.length, FS), d = b.getChannelData(0);
+  for(let i=0;i<s.length;i++) d[i]=s[i]/32768;
+  const n = c.createBufferSource(); n.buffer=b; n.connect(c.destination); n.start();
+}
+
+// ---- Recording
+const fmt = t => `${String(Math.floor(t/60)).padStart(2,'0')}:${String(Math.floor(t%60)).padStart(2,'0')}`;
+let mr=null, chunks=[], tick=0;
+$('rec').onclick = async ()=>{
+  if(mr && mr.state==='recording'){ mr.stop(); return; }
+  const stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+  chunks=[]; mr = new MediaRecorder(stream);
+  mr.ondataavailable = e=>chunks.push(e.data);
+  mr.onstop = async ()=>{ stream.getTracks().forEach(t=>t.stop()); clearInterval(tick);
+    $('rec').textContent='Record'; $('rec').classList.remove('live'); $('timer').classList.remove('on');
+    await toInput(await new Blob(chunks).arrayBuffer()); };
+  mr.start(); const t0 = performance.now();
+  $('rec').textContent='Stop'; $('rec').classList.add('live'); $('timer').classList.add('on');
+  $('status').textContent='Recording… say a sentence';
+  tick = setInterval(()=>{ $('timer').textContent = fmt((performance.now()-t0)/1000); }, 200);
+};
+$('file').onchange = async e=>{ const f=e.target.files[0]; if(f) await toInput(await f.arrayBuffer()); };
+$('playIn').onclick = ()=>play(inQ);
+$('playOut').onclick = ()=>play(outQ);
+
+// ---- Controls
+function labels(){ const p=params();
+  $('delayV').textContent=p.delay+' ms'; $('gainV').textContent=p.gain.toFixed(2);
+  $('fcV').textContent=p.fc+' Hz'; $('semiV').textContent=(p.semi>0?'+':'')+p.semi+' st';
+  document.querySelectorAll('input[type=range]:not([disabled])').forEach(r=>r.style.setProperty('--p', ((r.value-r.min)/(r.max-r.min)*100)+'%')); }
+document.querySelectorAll('input').forEach(el=>el.addEventListener('input',()=>{ labels(); if(el.type!=='file') rerender(); if(node) node.port.postMessage(params()); }));
+labels();
+
+// ---- Live mode (AudioWorklet runs the same block processors, 128-sample quanta)
+let node=null, liveStream=null, raf=0;
+const workletSrc = `
+const FS=sampleRate; const sat=v=>v>32767?32767:(v<-32768?-32768:v);
+${makeFx.toString()}
+class P extends AudioWorkletProcessor{
+  constructor(){ super(); this.p={fx:'echo',delay:300,gain:.5,fc:50,semi:5}; this.f=makeFx(this.p);
+    this.x=new Int32Array(128); this.y=new Int32Array(128);
+    this.port.onmessage=e=>{ const fxChanged=e.data.fx!==this.p.fx; this.p=e.data; if(fxChanged) this.f=makeFx(this.p); }; }
+  process(ins,outs){ const i=ins[0][0], o=outs[0]; if(!i) return true;
+    for(let k=0;k<i.length;k++) this.x[k]=Math.max(-32768,Math.min(32767,Math.round(i[k]*32767)));
+    this.f(this.x.subarray(0,i.length), this.y.subarray(0,i.length), this.p);
+    for(const ch of o) for(let k=0;k<i.length;k++) ch[k]=this.y[k]/32768;
+    return true; } }
+registerProcessor('fx',P);`;
+let workletLoaded = false;
+
+$('live').onclick = async ()=>{
+  const c = getCtx(); await c.resume();
+  if(node){ node.disconnect(); node=null; liveStream.getTracks().forEach(t=>t.stop()); cancelAnimationFrame(raf);
+    $('live').textContent='Start live'; $('live').classList.remove('on'); draw($('cvLive'), null); return; }
+  if(!workletLoaded){ await c.audioWorklet.addModule(URL.createObjectURL(new Blob([workletSrc],{type:'text/javascript'}))); workletLoaded = true; }
+  liveStream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,latency:0}});
+  const src = c.createMediaStreamSource(liveStream);
+  node = new AudioWorkletNode(c,'fx'); node.port.postMessage(params());
+  const an = c.createAnalyser(); an.fftSize=2048;
+  src.connect(node).connect(c.destination); node.connect(an);
+  $('live').textContent='Stop live'; $('live').classList.add('on');
+  $('sr').textContent = (c.sampleRate/1000).toFixed(c.sampleRate%1000?1:0)+' kHz';
+  $('blk').textContent = (128/c.sampleRate*1000).toFixed(1)+' ms';
+  const ms = ((c.baseLatency||0)+(c.outputLatency||0))*1000;
+  if(ms) $('lat').textContent = ms.toFixed(0)+' ms';
+  const buf = new Float32Array(an.fftSize), tmp = new Int32Array(an.fftSize);
+  const loop = ()=>{ an.getFloatTimeDomainData(buf); for(let i=0;i<buf.length;i++) tmp[i]=buf[i]*32768;
+    draw($('cvLive'), tmp, colors[params().fx]); raf=requestAnimationFrame(loop); };
+  loop();
+};
+rerender(); draw($('cvLive'), null);
+addEventListener('resize', ()=>{ rerender(); });
+</script>
+</body>
+</html>
