@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VOX-1 voice processor</title>
+<meta name="claude:search" content="Minimal project site for VOX-1, a handheld RP2040 voice changer circuit board that learns and cancels its own speaker-to-mic feedback. Shows the board render, three-step how-it-works, an interactive waveform view of five live effects, specs and the team. Monospace, light grey, hardware-startup style like diode.computer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f4f4,#111);--ink:light-dark(#101010,#ededed);--mut:light-dark(#6b6b6b,#9a9a9a);--line:light-dark(#d6d6d6,#2a2a2a);--acc:#ff5b45}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "JetBrains Mono",ui-monospace,Menlo,monospace;overflow-x:clip}
+a{color:inherit}
+.w{max-width:1120px;margin:0 auto;padding-inline:max(5vw,16px)}
+.btn{display:inline-flex;align-items:center;min-height:46px;padding:0 18px;border:1px solid var(--ink);text-decoration:none;background:transparent;color:var(--ink);font:inherit}
+.btn:hover,.btn:focus-visible{background:var(--ink);color:var(--bg);outline:none}
+h2{font-size:15px;font-weight:700;margin:0 0 28px;text-transform:none}
+section{padding-block:clamp(56px,9vw,120px);border-top:1px solid var(--line)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{text-align:center;padding-top:28px}
+header .wm{font-weight:700;letter-spacing:.02em}
+header h1{font-size:clamp(30px,5.2vw,56px);font-weight:500;line-height:1.12;margin:clamp(40px,7vw,80px) auto 0;max-width:17ch}
+header img{display:block;width:min(1000px,100%);margin:clamp(32px,5vw,56px) auto 0;filter:drop-shadow(0 28px 30px rgba(0,0,0,.18))}
+header .cta{display:flex;gap:16px;justify-content:center;flex-wrap:wrap;margin:clamp(32px,5vw,56px) 0 clamp(56px,8vw,96px)}
+</style>
+<header class="w">
+  <div class="wm">VOX-1</div>
+  <h1>A voice changer that cancels its own feedback</h1>
+  <img src="board.webp" alt="3D render of the VOX-1 circuit board" width="1342" height="918">
+  <div class="cta"><a class="btn" href="#effects">Hear the effects →</a><a class="btn" href="https://github.com/azrabano23/vox-voice">GitHub</a></div>
+</header>
+
+<style>
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+.steps b{display:block;font-size:13px;color:var(--mut);font-weight:400;margin-bottom:10px}
+.steps p{margin:0;font-size:clamp(17px,1.8vw,20px);line-height:1.4}
+@media(max-width:760px){.steps{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section><div class="w">
+  <h2>How it works</h2>
+  <div class="steps">
+    <div><b>1 · Listen</b><p>Press play. It hisses for one second.</p></div>
+    <div><b>2 · Learn</b><p>It maps the echo from its speaker to its mic in 256 numbers.</p></div>
+    <div><b>3 · Subtract</b><p>It removes that echo live, then changes your voice.</p></div>
+  </div>
+</div></section>
+
+<style>
+.fx{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:32px;align-items:start}
+.scope{border:1px solid var(--line);background:light-dark(#fff,#0b0b0b)}
+.scope canvas{display:block;width:100%;height:280px}
+.list{display:grid;gap:0;border-top:1px solid var(--line)}
+.list button{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;padding:0 4px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--mut);font:inherit;text-align:left;cursor:pointer}
+.list button[aria-pressed=true]{color:var(--ink);font-weight:700}
+.list button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.list i{font-style:normal;color:var(--acc);font-size:12px;align-self:center}
+.eq{margin:14px 0 0;font-size:13px;color:var(--mut)}
+@media(max-width:760px){.fx{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section id="effects"><div class="w">
+  <h2>Five live effects</h2>
+  <div class="fx">
+    <div><div class="scope"><canvas id="sc" aria-label="Waveform of a vowel before and after the selected effect"></canvas></div><p class="eq" id="eq"></p></div>
+    <div class="list" id="list"></div>
+  </div>
+</div></section>
+
+<style>
+dl{display:grid;grid-template-columns:180px minmax(0,1fr);margin:0;border-top:1px solid var(--line)}
+dt,dd{margin:0;padding:14px 0;border-bottom:1px solid var(--line)}
+dt{color:var(--mut)}
+@media(max-width:560px){dl{grid-template-columns:minmax(0,1fr)}dt{border:0;padding-bottom:0}}
+</style>
+<section><div class="w">
+  <h2>Specs</h2>
+  <dl id="specs"></dl>
+</div></section>
+
+<style>
+.why{font-size:clamp(22px,3vw,34px);line-height:1.25;max-width:26ch;margin:0}
+.why span{color:var(--acc)}
+.src{font-size:12px;color:var(--mut);margin-top:18px}
+</style>
+<section><div class="w">
+  <p class="why">Personal voice amplifiers cost around $250 and squeal when turned up. VOX-1 is <span>about $15 in parts</span>.</p>
+  <p class="src">Prices: <a href="https://www.vitalitymedical.com/chattervox-portable-voice-amplifier.html">ChatterVox</a>, <a href="https://medexsupply.com/luminaud-spokeman-voice-amplifier">Spokeman</a>. Parts cost is an estimate at prototype quantity.</p>
+</div></section>
+
+<style>
+footer{border-top:1px solid var(--line);padding-block:40px;font-size:13px;color:var(--mut)}
+footer .w{display:flex;flex-wrap:wrap;gap:8px 32px;justify-content:space-between}
+</style>
+<footer><div class="w">
+  <div>Azra Bano · Ranbir Shanker · Gargi Bansu · Michelle Newton · Melanie Molina</div>
+  <div>Rutgers ECE, 2026 · Base firmware: Prof. Minning Zhu</div>
+</div></footer>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const fx=[['Deep','pitch −',''],['Chipmunk','pitch +',''],['Tremolo','8 Hz gate',''],['Robot','y = x · sin(2π·50t)','new'],['Echo','y[n] = x[n] + 0.4·y[n−1800]','new']];
+let s=3;
+const draw=()=>{$('list').innerHTML=fx.map((f,i)=>`<button id="b${i}" aria-pressed="${i===s}">${f[0]}<i>${f[2]}</i></button>`).join('');$('eq').textContent=fx[s][1];};
+draw();
+$('list').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;s=+b.id.slice(1);draw();plot();$('b'+s).focus();});
+const N=4800,FS=16000,v=new Float32Array(N);
+for(let n=0;n<N;n++){const t=n/FS,e=Math.min(1,n/600)*Math.min(1,(N-n)/600);let x=0;for(let k=1;k<9;k++)x+=Math.sin(2*Math.PI*150*k*t+k)*(.9**k)*(k===3||k===5?1.6:1);v[n]=.45*x*e;}
+const ap=i=>{const y=new Float32Array(N);
+ if(i<2){const r=i?1.4:.75;for(let n=0;n<N;n++)y[n]=.9*v[Math.floor(n*r)%N];}
+ else if(i===2){for(let n=0;n<N;n++){const p=(n*8/FS)%1;y[n]=v[n]*(p<.04?p/.04:p<.46?1:p<.5?(.5-p)/.04:0);}}
+ else if(i===3){for(let n=0;n<N;n++)y[n]=v[n]*Math.sin(2*Math.PI*50*n/FS);}
+ else{for(let n=0;n<N;n++)y[n]=(n<N-1200?v[n]:0)+(n>=1800?.4*y[n-1800]:0);}
+ return y;};
+const cv=$('sc');
+function plot(){const w=cv.clientWidth,h=cv.clientHeight,d=devicePixelRatio||1;cv.width=w*d;cv.height=h*d;const g=cv.getContext('2d');g.scale(d,d);
+ const ink=getComputedStyle(document.body).color,mut=getComputedStyle($('eq')).color;
+ const line=(a,c,yo)=>{g.strokeStyle=c;g.lineWidth=1.3;g.beginPath();for(let x=0;x<w;x++){const y=yo-a[Math.floor(x/w*N)]*h*.11;x?g.lineTo(x,y):g.moveTo(x,y);}g.stroke();};
+ line(v,mut,h*.27);line(ap(s),'#ff5b45',h*.73);
+ g.fillStyle=mut;g.font='12px JetBrains Mono, monospace';g.fillText('in',10,18);g.fillText('out',10,h/2+18);}
+const ro=new ResizeObserver(plot);ro.observe(cv);
+const specs=[['Core','RP2040, dual Cortex-M0+, 125 MHz'],['Audio in','Electret → MCP6002 (×11) → 3.4 kHz RC → 12-bit ADC @ 16 kHz'],['DSP','Fixed-point, 64-sample blocks, 4 ms each'],['Feedback','256-tap learned echo canceller'],['Audio out','PWM → RC filter → PAM8403 → 8 Ω'],['Power','USB-C, eFuse, 5 V and 3.3 V rails'],['Board','2-layer, JLCPCB assembled, KiCad 9']];
+$('specs').innerHTML=specs.map(r=>`<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join('');
+}
+</script>
+</body>
+</html>
